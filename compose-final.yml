@@ -1,0 +1,69 @@
+# Store WEB_UI_PASSWORD (base64 of the SHA-256 digest) in a private .env
+# beside this file or export it in the shell. Keep .env out of Git.
+# Start with: docker compose -f compose-final.yml up -d
+
+services:
+  unbound:
+    # Recursive DNS with built-in configuration. No host port is published.
+    image: klutchell/unbound:latest
+    restart: unless-stopped
+    networks:
+      private_network:
+        ipv4_address: &unbound_ip "10.2.0.200"
+    healthcheck:
+      test: ["CMD", "drill", "@127.0.0.1", "localhost.", "A"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 5s
+
+  app:
+    image: myceliummesh/amneziawg-ui:latest
+    restart: unless-stopped
+    depends_on:
+      unbound:
+        condition: service_healthy
+    networks:
+      - private_network
+    # Resolver for the VPN container itself.
+    dns:
+      - *unbound_ip
+    ports:
+      # Access the HTTP admin UI via ssh -L 54845:127.0.0.1:54845 user@vps
+      - "127.0.0.1:54845:54845/tcp"
+      - "54844:54844/udp"
+    environment:
+      WEB_UI_USER: admin
+      WEB_UI_PASSWORD: "${WEB_UI_PASSWORD:?Set WEB_UI_PASSWORD to the base64-encoded SHA-256 password hash}"
+      DEFAULT_PORT: "54844"
+      # API default. In the web UI set the server DNS to 10.2.0.200 too.
+      # Split-tunnel clients must route 10.2.0.200/32 through the VPN.
+      DEFAULT_DNS: *unbound_ip
+    volumes:
+      - data:/etc/amnezia
+    cap_add:
+      - NET_ADMIN
+      - SYS_MODULE
+    devices:
+      - /dev/net/tun
+    sysctls:
+      - net.ipv4.ip_forward=1
+      - net.ipv4.conf.all.src_valid_mark=1
+      - net.ipv6.conf.all.disable_ipv6=0
+      - net.ipv6.conf.all.forwarding=1
+      - net.ipv6.conf.default.forwarding=1
+    logging:
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+volumes:
+  data:
+
+networks:
+  private_network:
+    driver: bridge
+    ipam:
+      config:
+        # Keep this separate from the VPN tunnel and VPS network ranges.
+        - subnet: 10.2.0.0/24
