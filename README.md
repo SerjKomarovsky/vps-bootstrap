@@ -7,52 +7,87 @@ Install AmneziaWG UI and a private Unbound resolver on a fresh Ubuntu VPS. The i
 Use an interactive SSH session with Bash, curl, sudo access, and a working TUN device. The installer accepts Ubuntu 22.04, 24.04, 26.04, and 26.10 on amd64 and arm64. Check that the VPS and client networks leave `10.2.0.0/24` available for Docker.
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/SerjKomarovsky/vps-bootstrap/master/bootstrap.sh | sudo bash -s -- "${SSH_CONNECTION##* }"
+curl -fsSL https://raw.githubusercontent.com/SerjKomarovsky/vps-bootstrap/master/scripts/bootstrap.sh | sudo bash -s -- "${SSH_CONNECTION##* }"
 ```
 
-If logged in as root without sudo, omit `sudo`. The final argument passes the current server-side SSH port to the installer. If it is unavailable, the installer asks for the port. Enter your **web UI password** twice when prompted. The prompts hide your input. Only the base64-encoded SHA-256 digest required by AmneziaWG is written to `/opt/amnezia-vpn/.env` with permissions `0600`. Keep that file private.
+If logged in as root without sudo, omit `sudo`. The final argument passes the current server-side SSH port to the installer. If it is unavailable, the installer asks for the port.
 
-The command runs code from the current default branch as root. To use a reviewed revision, replace `COMMIT_SHA` below with its full commit ID. Both downloads will use that revision. The container images still follow their `latest` tags.
+On the first install, enter your web UI username and VPN UDP port, or press Enter to use `admin` and `54844`. Then enter your **web UI password** twice. The installer hides your password and saves the username, port, and password hash in `/opt/amnezia-vpn/.env` with permissions `0600`. Reruns reuse these settings.
+
+The command runs code from the current default branch as root. To use a reviewed revision, replace `COMMIT_SHA` below with its full commit ID. All installer files will come from that revision. The container images still follow their `latest` tags.
 
 ```bash
-(ref=COMMIT_SHA; curl -fsSL "https://raw.githubusercontent.com/SerjKomarovsky/vps-bootstrap/$ref/bootstrap.sh" | sudo bash -s -- "${SSH_CONNECTION##* }" "$ref")
+(ref=COMMIT_SHA; curl -fsSL "https://raw.githubusercontent.com/SerjKomarovsky/vps-bootstrap/$ref/scripts/bootstrap.sh" | sudo bash -s -- "${SSH_CONNECTION##* }" "$ref")
 ```
 
 ## Connect
 
-1. Allow your SSH port and inbound UDP 54844 in the VPS provider firewall. Unbound needs outbound UDP and TCP 53.
+1. Allow your SSH port and the VPN UDP port you chose in the VPS provider firewall. Unbound needs outbound UDP and TCP 53.
 2. On your computer, use your normal SSH login and port to start a tunnel. Keep it open while using the UI.
 
    ```bash
    ssh -N -L 54845:127.0.0.1:54845 user@your-vps
    ```
 
-3. Open [the admin UI](http://127.0.0.1:54845) and sign in as `admin` with the password you entered.
-4. Create a server with port `54844` and DNS `10.2.0.200`. The [AmneziaWG UI](https://github.com/mycelium-mesh/amneziawg-ui/blob/master/DOCS.md) sets DNS separately from the API default. Check that the endpoint is your public VPS address or hostname.
+3. Open [the admin UI](http://127.0.0.1:54845) and sign in with the username and password you entered.
+4. Create a server with the VPN port you chose and DNS `10.2.0.200`. The [AmneziaWG UI](https://github.com/mycelium-mesh/amneziawg-ui/blob/master/DOCS.md) sets DNS separately from the API default. Check that the endpoint is your public VPS address or hostname.
 5. Export the client profile and connect. For split tunneling, include `10.2.0.200/32` in the client's AllowedIPs. On a connected client with nslookup, run `nslookup example.org 10.2.0.200` to check DNS through the tunnel.
 
 ## What changes on the VPS
 
 - Refreshes the APT package index and installs prerequisites, UFW, and Docker Engine with Compose from [Docker's APT repository](https://docs.docker.com/engine/install/ubuntu/). Reuses a compatible existing installation. Requires Engine 28 or newer for [localhost isolation](https://docs.docker.com/engine/network/port-publishing/).
-- If UFW is inactive, allows the SSH port and UDP 54844 before enabling default-deny inbound and default-allow outbound. Existing rules remain. If active, adds only the VPN rule. [Docker can bypass UFW](https://docs.docker.com/engine/network/packet-filtering-firewalls/), so Compose binds the HTTP UI to loopback and leaves DNS unpublished.
+- If UFW is inactive, allows the SSH port and the selected VPN UDP port before enabling default-deny inbound and default-allow outbound. Existing rules remain. If active, adds only the VPN rule. [Docker can bypass UFW](https://docs.docker.com/engine/network/packet-filtering-firewalls/), so Compose binds the HTTP UI to loopback and leaves DNS unpublished.
 - Checks the Compose checksum, validates the configuration, pulls the images, starts the services, and checks DNS from the app container. VPN data lives in the Docker volume `amnezia-vpn_data`. Back it up privately before moving servers if you want to keep your keys and peers.
 
 ## Maintenance
 
-Rerun the install command to pull current images and reuse the saved password. To replace the password, append `master --reset-password` to the first install command. A restart can briefly interrupt the VPN.
+Unbound loads the `.conf` files in `unbound/` through a read-only mount. Edit
+`unbound/unbound.conf` for resolver settings, `unbound/a-records.conf` for A
+and PTR records, and `unbound/srv-records.conf` for SRV records. The
+[Unbound image](https://github.com/klutchell/unbound-docker/blob/main/README.md#usageexamples)
+manages its own DNSSEC trust anchor and runtime files.
 
-From a local copy of this repository on the VPS, use the following command to install with the adjacent Compose file.
+After editing the repository copies, update their checksums in
+`scripts/bootstrap.sh` before rerunning the installer. It copies the
+configuration to `/opt/amnezia-vpn/unbound/` and recreates Unbound so it
+loads the new settings.
+
+Rerun the install command to pull current images and reuse the saved password.
+
+To change the web UI password, run this on the VPS and enter the new password twice.
 
 ```bash
-sudo bash bootstrap.sh "${SSH_CONNECTION##* }" local
+sudo /opt/amnezia-vpn/change-web-ui-password.sh
+```
+
+The script recreates only the AmneziaWG container, which can briefly interrupt the VPN. On an older installation without the script, copy `scripts/change-web-ui-password.sh` from this repository to the VPS and run it with `sudo bash change-web-ui-password.sh`.
+
+From the root of a local copy of this repository on the VPS, run:
+
+```bash
+sudo bash scripts/bootstrap.sh "${SSH_CONNECTION##* }" local
 ```
 
 To check status or troubleshoot a failed startup, run these commands on the VPS.
 
 ```bash
-sudo docker compose -f /opt/amnezia-vpn/compose-final.yml ps
-sudo docker compose -f /opt/amnezia-vpn/compose-final.yml logs --tail 50
+sudo docker compose -f /opt/amnezia-vpn/docker-compose.yml ps
+sudo docker compose -f /opt/amnezia-vpn/docker-compose.yml logs --tail 50
 sudo ufw status verbose
 ```
 
-When editing `compose-final.yml`, update `compose_sha256` in `bootstrap.sh` with the output hash from `sha256sum compose-final.yml`. Commit both files together.
+## Installer layout
+
+The scripts use cyan for information and prompts, yellow for warnings, and red for errors in interactive terminals. Set `NO_COLOR=1` in the script's environment to turn colors off.
+
+`scripts/bootstrap.sh` runs the full setup in order. The files it loads from `scripts/lib/` each handle one part of the setup.
+
+| File | Job |
+| --- | --- |
+| `check-host.sh` | Check Ubuntu, TUN, and SSH prerequisites |
+| `install-packages.sh` | Install UFW, Docker, and other system packages |
+| `prepare-environment.sh` | Prompt for or reuse the saved setup values |
+| `configure-firewall.sh` | Apply the SSH and VPN rules in UFW |
+| `vpn-stack.sh` | Prepare, start, and verify the Compose deployment |
+
+When editing a file listed in `stage_installer_files`, update its SHA-256 checksum in `scripts/bootstrap.sh` and commit the files together.

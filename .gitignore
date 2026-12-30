@@ -3,6 +3,11 @@
 *.key
 *.pem
 *.conf
+!unbound/unbound.conf
+!unbound/a-records.conf
+!unbound/srv-records.conf
+unbound/*.log
+unbound/*.pid
 *.ovpn
 *.tar*
 .DS_Store

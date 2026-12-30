@@ -1,12 +1,19 @@
 # Store WEB_UI_PASSWORD (base64 of the SHA-256 digest) in a private .env
 # beside this file or export it in the shell. Keep .env out of Git.
-# Start with: docker compose -f compose-final.yml up -d
+# Start with: docker compose -f docker-compose.yml up -d
 
 services:
   unbound:
-    # Recursive DNS with built-in configuration. No host port is published.
+    # Recursive DNS with settings and local records from unbound/.
     image: klutchell/unbound:latest
     restart: unless-stopped
+    volumes:
+      - type: bind
+        source: ./unbound
+        target: /etc/unbound/custom.conf.d
+        read_only: true
+        bind:
+          create_host_path: false
     networks:
       private_network:
         ipv4_address: &unbound_ip "10.2.0.200"
@@ -31,11 +38,11 @@ services:
     ports:
       # Access the HTTP admin UI via ssh -L 54845:127.0.0.1:54845 user@vps
       - "127.0.0.1:54845:54845/tcp"
-      - "54844:54844/udp"
+      - "${DEFAULT_PORT:-54844}:${DEFAULT_PORT:-54844}/udp"
     environment:
-      WEB_UI_USER: admin
+      WEB_UI_USER: "${WEB_UI_USER:-admin}"
       WEB_UI_PASSWORD: "${WEB_UI_PASSWORD:?Set WEB_UI_PASSWORD to the base64-encoded SHA-256 password hash}"
-      DEFAULT_PORT: "54844"
+      DEFAULT_PORT: "${DEFAULT_PORT:-54844}"
       # API default. In the web UI set the server DNS to 10.2.0.200 too.
       # Split-tunnel clients must route 10.2.0.200/32 through the VPN.
       DEFAULT_DNS: *unbound_ip
