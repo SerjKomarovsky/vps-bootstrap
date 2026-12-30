@@ -5,7 +5,7 @@ install_packages() {
     export DEBIAN_FRONTEND=noninteractive
     local -a apt_cmd=(apt-get -o DPkg::Lock::Timeout=180)
     "${apt_cmd[@]}" update
-    "${apt_cmd[@]}" install -y ca-certificates curl openssl ufw
+    "${apt_cmd[@]}" install -y ca-certificates curl openssl ufw unattended-upgrades
     if ! command -v docker >/dev/null || ! docker compose version >/dev/null 2>&1; then
         local package
         for package in docker.io docker-compose docker-compose-v2 podman-docker containerd runc; do

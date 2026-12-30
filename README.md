@@ -36,8 +36,31 @@ The command runs code from the current default branch as root. To use a reviewed
 ## What changes on the VPS
 
 - Refreshes the APT package index and installs prerequisites, UFW, and Docker Engine with Compose from [Docker's APT repository](https://docs.docker.com/engine/install/ubuntu/). Reuses a compatible existing installation. Requires Engine 28 or newer for [localhost isolation](https://docs.docker.com/engine/network/port-publishing/).
+- Enables and verifies daily [Ubuntu unattended updates](https://ubuntu.com/server/docs/how-to/software/automatic-updates/) using the VPS's configured APT sources and unattended-upgrade origins. The bootstrap turns off automatic reboots. Maintain Docker Engine and container image updates separately.
 - If UFW is inactive, allows the SSH port and the selected VPN UDP port before enabling default-deny inbound and default-allow outbound. Existing rules remain. If active, adds only the VPN rule. [Docker can bypass UFW](https://docs.docker.com/engine/network/packet-filtering-firewalls/), so Compose binds the HTTP UI to loopback and leaves DNS unpublished.
 - Checks the Compose checksum, validates the configuration, pulls the images, starts the services, and checks DNS from the app container. VPN data lives in the Docker volume `amnezia-vpn_data`. Back it up privately before moving servers if you want to keep your keys and peers.
+
+## SSH hardening
+
+After bootstrap, open a second SSH session as a non-root user and verify that
+key authentication and `sudo` both work. For a key-only login test, connect
+with `ssh -o PreferredAuthentications=publickey user@your-vps` from your
+computer, adding `-p YOUR_SSH_PORT` if needed. Keep both sessions open and
+run this on the VPS:
+
+```bash
+sudo /opt/amnezia-vpn/harden-ssh.sh "$SSH_CONNECTION"
+```
+
+Confirm the prompt. The script disables password, keyboard-interactive, and
+direct root SSH logins. It checks the resulting authentication and web UI
+tunnel settings for the current connection before reloading SSH, and
+restores the previous drop-in if validation or reload fails. Open a new
+key-based session after the change before closing the original one.
+
+To also install Fail2Ban and enable its SSH jail on your current SSH port,
+append `--with-fail2ban`. To inspect the jail, run
+`sudo fail2ban-client status sshd`.
 
 ## Maintenance
 
@@ -86,6 +109,7 @@ The scripts use cyan for information and prompts, yellow for warnings, and red f
 | --- | --- |
 | `check-host.sh` | Check Ubuntu, TUN, and SSH prerequisites |
 | `install-packages.sh` | Install UFW, Docker, and other system packages |
+| `security-updates.sh` | Enable and verify the daily APT update timers |
 | `prepare-environment.sh` | Prompt for or reuse the saved setup values |
 | `configure-firewall.sh` | Apply the SSH and VPN rules in UFW |
 | `vpn-stack.sh` | Prepare, start, and verify the Compose deployment |

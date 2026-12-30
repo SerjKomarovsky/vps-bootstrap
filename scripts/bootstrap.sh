@@ -42,8 +42,10 @@ fetch_file() {
 stage_installer_files() {
     fetch_file docker-compose.yml cfd41d09d9daf4110499741f6a69b1eb7a18831314564266d7464bace2c72974
     fetch_file scripts/change-web-ui-password.sh 702ff8ba290fa7be41ec8f032ec9dfdc118e839ca8b52506f0f9619054140dba
+    fetch_file scripts/harden-ssh.sh 77a6096e8c0362cfd7e7c211bbd5b2dc9557ad8eca2ca4d69b5a37fd9950c67f
     fetch_file scripts/lib/check-host.sh 96c980d4bbd831a7dec00806d2880c049ec0ac373552ebfc94c683368b8b4e66
-    fetch_file scripts/lib/install-packages.sh 41fffc3f24cb147e2893b3e20ef8c805d834963fe66a0e29cba2c4fbb61d9181
+    fetch_file scripts/lib/install-packages.sh f97b7578925264bf59c771c133e35ac147f25488b5d406ec8fad57349cfba5f2
+    fetch_file scripts/lib/security-updates.sh 94f800211384d27fce1b496382980381bbf89cf5977771fb3e815622ea1a4014
     fetch_file scripts/lib/prepare-environment.sh 8189708d199b027b61be2fa7989d98ccc6aa359c9f046b061bfd71715f503712
     fetch_file scripts/lib/configure-firewall.sh d15e0e8d5f5bfd276cc4de6d0c356aea49bb3dc041cddf13c1c355fe05d1385b
     fetch_file scripts/lib/vpn-stack.sh 93e0e065eb5c493a78acd55564cbb4462953e50f16c91e467fd51f2153d5605f
@@ -80,18 +82,21 @@ main() {
     stage_installer_files
     source "$stage/scripts/lib/check-host.sh"
     source "$stage/scripts/lib/install-packages.sh"
+    source "$stage/scripts/lib/security-updates.sh"
     source "$stage/scripts/lib/prepare-environment.sh"
     source "$stage/scripts/lib/configure-firewall.sh"
     source "$stage/scripts/lib/vpn-stack.sh"
 
     check_host
     install_packages
+    configure_security_updates
     prepare_environment
     prepare_stack
     configure_firewall
     install_stack_files
     start_stack
     install -m 0755 "$stage/scripts/change-web-ui-password.sh" "$dest/change-web-ui-password.sh"
+    install -m 0755 "$stage/scripts/harden-ssh.sh" "$dest/harden-ssh.sh"
     verify_stack
     print_connection_details
 }
