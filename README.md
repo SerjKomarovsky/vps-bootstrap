@@ -10,7 +10,7 @@ Use an interactive SSH session with Bash, curl, sudo access, and a working TUN d
 curl -fsSL https://raw.githubusercontent.com/SerjKomarovsky/vps-bootstrap/master/scripts/bootstrap.sh | sudo bash -s -- "${SSH_CONNECTION##* }"
 ```
 
-If logged in as root without sudo, omit `sudo`. The final argument passes the current server-side SSH port to the installer. If it is unavailable, the installer asks for the port.
+If logged in as root without sudo, omit `sudo`. The final argument passes the current server-side SSH port to the installer. If it is unavailable, the installer asks for the port. Press Enter to use the standard SSH port, `22`, or enter your custom port.
 
 On the first install, enter your web UI username and VPN UDP port, or press Enter to use `admin` and `54844`. Then enter your **web UI password** twice. The installer hides your password and saves the username, port, and password hash in `/opt/amnezia-vpn/.env` with permissions `0600`. Reruns reuse these settings.
 

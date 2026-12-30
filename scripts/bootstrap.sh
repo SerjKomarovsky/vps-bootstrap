@@ -43,7 +43,7 @@ stage_installer_files() {
     fetch_file docker-compose.yml cfd41d09d9daf4110499741f6a69b1eb7a18831314564266d7464bace2c72974
     fetch_file scripts/change-web-ui-password.sh 702ff8ba290fa7be41ec8f032ec9dfdc118e839ca8b52506f0f9619054140dba
     fetch_file scripts/harden-ssh.sh 77a6096e8c0362cfd7e7c211bbd5b2dc9557ad8eca2ca4d69b5a37fd9950c67f
-    fetch_file scripts/lib/check-host.sh 96c980d4bbd831a7dec00806d2880c049ec0ac373552ebfc94c683368b8b4e66
+    fetch_file scripts/lib/check-host.sh b15ddc479462740f16014d14c0a24f1fabbfad243a12f25a66ed72b56eabfb5b
     fetch_file scripts/lib/install-packages.sh f97b7578925264bf59c771c133e35ac147f25488b5d406ec8fad57349cfba5f2
     fetch_file scripts/lib/security-updates.sh 94f800211384d27fce1b496382980381bbf89cf5977771fb3e815622ea1a4014
     fetch_file scripts/lib/prepare-environment.sh 8189708d199b027b61be2fa7989d98ccc6aa359c9f046b061bfd71715f503712

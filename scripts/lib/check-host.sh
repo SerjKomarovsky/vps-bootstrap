@@ -19,8 +19,9 @@ check_host() {
     fi
     exec 3<>/dev/tty || fail "Use an interactive SSH terminal."
     if [[ -z $ssh_port ]]; then
-        print_message prompt "SSH listening port on this VPS: " "" >&3
+        print_message prompt "SSH listening port on this VPS [22]: " "" >&3
         read -r ssh_port <&3 || fail "Setup cancelled."
+        ssh_port=${ssh_port:-22}
     fi
     [[ $ssh_port =~ ^[1-9][0-9]{0,4}$ ]] && (( ssh_port <= 65535 )) ||
         fail "Invalid SSH port."
