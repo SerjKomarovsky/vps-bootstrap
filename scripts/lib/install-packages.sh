@@ -1,11 +1,11 @@
 # These functions are sourced by scripts/bootstrap.sh.
-# Install the system packages and enable Docker.
+# Install the packages required by the selected parts of setup.
 
-install_packages() {
-    export DEBIAN_FRONTEND=noninteractive
-    local -a apt_cmd=(apt-get -o DPkg::Lock::Timeout=180)
-    "${apt_cmd[@]}" update
-    "${apt_cmd[@]}" install -y ca-certificates curl openssl ufw unattended-upgrades
+run_apt() {
+    DEBIAN_FRONTEND=noninteractive apt-get -o DPkg::Lock::Timeout=180 "$@"
+}
+
+install_docker() {
     if ! command -v docker >/dev/null || ! docker compose version >/dev/null 2>&1; then
         local package
         for package in docker.io docker-compose docker-compose-v2 podman-docker containerd runc; do
@@ -25,8 +25,8 @@ Architectures: $(dpkg --print-architecture)
 Signed-By: /etc/apt/keyrings/docker.asc
 EOF
         install -m 0644 "$stage/docker.sources" /etc/apt/sources.list.d/docker.sources
-        "${apt_cmd[@]}" update
-        "${apt_cmd[@]}" install -y docker-ce docker-ce-cli containerd.io docker-buildx-plugin docker-compose-plugin
+        run_apt update
+        run_apt install -y docker-ce docker-ce-cli containerd.io docker-buildx-plugin docker-compose-plugin
     fi
     systemctl enable --now docker
     docker compose version

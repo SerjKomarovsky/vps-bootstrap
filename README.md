@@ -1,13 +1,34 @@
 # Ubuntu VPS bootstrap
 
-Install AmneziaWG UI and a private Unbound resolver on a fresh Ubuntu VPS. The installer starts the Docker Compose stack in the background. You create the VPN server and client profiles in the web UI.
+Set up a fresh Ubuntu VPS, then optionally deploy AmneziaWG UI and a private Unbound resolver. You can run the security setup first and add Docker or the VPN later.
 
 ## Install
 
-Use an interactive SSH session with Bash, curl, sudo access, and a working TUN device. The installer accepts Ubuntu 22.04, 24.04, 26.04, and 26.10 on amd64 and arm64. Check that the VPS and client networks leave `10.2.0.0/24` available for Docker.
+Use an SSH session with Bash, curl, and sudo access. The installer accepts Ubuntu 22.04, 24.04, 26.04, and 26.10 on amd64 and arm64.
+
+Run the bootstrap without setup options to open the interactive menu:
 
 ```bash
 curl -fsSL https://raw.githubusercontent.com/SerjKomarovsky/vps-bootstrap/master/scripts/bootstrap.sh | sudo bash -s -- "${SSH_CONNECTION##* }"
+```
+
+In the menu, press Enter for security setup or enter one or more names, such as `security docker`. You can also pass `--menu` explicitly or select steps directly with the following options before the SSH port argument.
+
+| Option | What it runs |
+| --- | --- |
+| `--security` | UFW for SSH, Ubuntu security updates, and installation of the SSH hardening helper |
+| `--firewall` | UFW for SSH |
+| `--updates` | Ubuntu security updates |
+| `--docker` | Docker Engine and Compose |
+| `--vpn` | Docker if needed, AmneziaWG, and Unbound |
+| `--all` | Security and VPN setup |
+
+Combine options, for example `--security --docker`. When UFW setup and VPN setup are both selected, the installer also adds the VPN UDP rule. With `--vpn` alone, configure any inbound rules you need separately, including at the VPS provider.
+
+Pass `--all` to skip the menu and run the full setup. For VPN setup, use an interactive terminal and a working TUN device. Check that the VPS and client networks leave `10.2.0.0/24` available for Docker.
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/SerjKomarovsky/vps-bootstrap/master/scripts/bootstrap.sh | sudo bash -s -- --all "${SSH_CONNECTION##* }"
 ```
 
 If logged in as root without sudo, omit `sudo`. The final argument passes the current server-side SSH port to the installer. If it is unavailable, the installer asks for the port. Press Enter to use the standard SSH port, `22`, or enter your custom port.
@@ -17,7 +38,7 @@ On the first install, enter your web UI username and VPN UDP port, or press Ente
 The command runs code from the current default branch as root. To use a reviewed revision, replace `COMMIT_SHA` below with its full commit ID. All installer files will come from that revision. The container images still follow their `latest` tags.
 
 ```bash
-(ref=COMMIT_SHA; curl -fsSL "https://raw.githubusercontent.com/SerjKomarovsky/vps-bootstrap/$ref/scripts/bootstrap.sh" | sudo bash -s -- "${SSH_CONNECTION##* }" "$ref")
+(ref=COMMIT_SHA; curl -fsSL "https://raw.githubusercontent.com/SerjKomarovsky/vps-bootstrap/$ref/scripts/bootstrap.sh" | sudo bash -s -- --all "${SSH_CONNECTION##* }" "$ref")
 ```
 
 ## Connect
@@ -42,14 +63,14 @@ The command runs code from the current default branch as root. To use a reviewed
 
 ## SSH hardening
 
-After bootstrap, open a second SSH session as a non-root user and verify that
+After running the security setup, open a second SSH session as a non-root user and verify that
 key authentication and `sudo` both work. For a key-only login test, connect
 with `ssh -o PreferredAuthentications=publickey user@your-vps` from your
 computer, adding `-p YOUR_SSH_PORT` if needed. Keep both sessions open and
 run this on the VPS:
 
 ```bash
-sudo /opt/amnezia-vpn/harden-ssh.sh "$SSH_CONNECTION"
+sudo /opt/vps-bootstrap/harden-ssh.sh "$SSH_CONNECTION"
 ```
 
 Confirm the prompt. The script disables password, keyboard-interactive, and
@@ -114,4 +135,4 @@ The scripts use cyan for information and prompts, yellow for warnings, and red f
 | `configure-firewall.sh` | Apply the SSH and VPN rules in UFW |
 | `vpn-stack.sh` | Prepare, start, and verify the Compose deployment |
 
-When editing a file listed in `stage_installer_files`, update its SHA-256 checksum in `scripts/bootstrap.sh` and commit the files together.
+When editing a file listed in `stage_installer_files`, update its SHA-256 checksum in `scripts/bootstrap.sh` and commit the files together. The installer downloads and verifies only the files needed for the selected parts.
